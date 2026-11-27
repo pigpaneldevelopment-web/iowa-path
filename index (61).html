@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hawkulator">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<title>Hawkulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Graduate&family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game-day scoreboard, terse and certain, numbers you can check.
+   IDEA: the stadium ribbon board plus the bracket sheet taped to the fridge.
+   PICTURE: the decision tree itself, lit gold where it has happened and greyed where it died.
+   COLOUR and TYPE: Hawkeye black and gold on white (black ground at night); Barlow Condensed over Barlow.
+   LAYOUT: black header with the live odds, then the tree, then the scoreboard, then the math. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#121212,#f1f1ee);--muted:light-dark(#5f5f5f,#a3a39e);
+--line:light-dark(#dedede,#2c2c2c);--panel:light-dark(#f5f5f2,#151515);--gold:#ffcd00;
+--goldInk:light-dark(#7a5c00,#ffcd00);--red:light-dark(#b3261e,#ff7a6e);--redBg:light-dark(#fbe9e7,#2a1412);
+--live:light-dark(#c62828,#ff5a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big,.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:#000;color:#fff;border-bottom:8px solid var(--gold)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+h1 span{display:block;color:var(--gold)}
+.lede{font-size:17px;margin:0 0 12px;color:#e9e9e4;max-width:62ch}
+.meta{font-size:14px;color:#b9b9b3;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pulse{width:9px;height:9px;border-radius:50%;background:var(--gold);display:inline-block}
+.live .pulse,.pulse.on{background:#ff5a4f;animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none!important}}
+.odds{background:#141414;border:1px solid #2b2b2b;border-radius:14px;padding:22px}
+.big{font-size:clamp(64px,10vw,112px);line-height:.9;font-weight:800;color:var(--gold)}
+.biglbl{font-size:15px;color:#d7d7d2;margin:6px 0 18px}
+.split{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px;margin:7px 0;color:#e6e6e1}
+.split .trk{height:12px;background:#262626;border-radius:6px;overflow:hidden}
+.split .trk i{display:block;height:100%;background:var(--gold);border-radius:6px}
+.split.out .trk i{background:#6b6b6b}
+.split b{text-align:right;font-variant-numeric:tabular-nums}
+h2{font-size:clamp(30px,3.6vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{color:var(--muted);margin:0 0 22px;max-width:70ch}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--muted);margin:-8px 0 22px}
+.key span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;border:2px solid var(--line)}
+.sw.t{background:var(--gold);border-color:var(--gold)}.sw.d{opacity:.35}.sw.l{border-color:var(--live)}
+.root{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;margin-bottom:22px}
+.q{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.q b{font-family:"Barlow Condensed",sans-serif;font-size:21px;font-weight:700}
+.gl{font-size:14px;color:var(--muted);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.root .q{border-color:var(--ink);padding:14px 18px}
+.trees{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.col{border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)}
+.colh{background:#111;color:var(--gold);padding:12px 16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.colh h3{margin:0;font-size:24px;font-weight:800;line-height:1.1}
+.colh .gl{color:#cfcfca}
+.col.taken{border-color:var(--gold)}.col.dead{opacity:.42}.col.dead .colh{color:#aaa}
+.colb{padding:16px}
+.forks{margin-top:8px}
+.fork{margin-left:10px;padding:8px 0 4px 16px;border-left:3px solid var(--line);position:relative}
+.fork.taken{border-left-color:var(--gold)}
+.fork.live{border-left-color:var(--live)}
+.fork.dim>*{opacity:.4}
+.bl{font-weight:700;font-size:15px;margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.taken>.bl .tag{background:var(--gold);border-color:var(--gold);color:#111}
+.live>.bl .tag{border-color:var(--live);color:var(--live)}
+.leaf{display:flex;justify-content:space-between;gap:10px;align-items:center;border-radius:10px;padding:10px 14px;flex-wrap:wrap}
+.leaf.in{background:#111;color:#fff;border:3px solid var(--gold)}
+.leaf.in b{color:var(--gold);font-family:"Barlow Condensed",sans-serif;font-size:22px;letter-spacing:.01em}
+.leaf.out{background:var(--redBg);color:var(--red);border:2px solid currentColor}
+.leaf.out b{font-family:"Barlow Condensed",sans-serif;font-size:20px}
+.leaf em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.leaf.won{box-shadow:0 0 0 4px light-dark(#fff3b8,#4a3c00)}
+.cond{margin-top:8px;border:2px solid var(--gold);border-radius:10px;padding:10px 12px;background:light-dark(#fffbea,#1a1600);font-family:Barlow,sans-serif}
+.cond h4{margin:0 0 6px;font:700 17px/1.2 "Barlow Condensed",sans-serif;color:var(--goldInk)}
+.cond ul{margin:0;padding:0;list-style:none;font-size:14px}
+.cond li{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:6px;padding:3px 0;border-top:1px solid var(--line)}
+.cond li:first-child{border-top:0}
+.cond .note{font-size:13px;color:var(--muted);margin:6px 0 0}
+.mk{font-weight:800}.mk.y{color:var(--goldInk)}.mk.n{color:var(--red)}.mk.w{color:var(--muted)}
+.cond .gl{font-size:13px}
+.alt{background:var(--panel)}
+.day{font:700 22px/1.2 "Barlow Condensed",sans-serif;margin:22px 0 10px}
+.day:first-of-type{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.game{background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.game.live{border-color:var(--live)}.game.final{border-color:light-dark(#bdbdbd,#3a3a3a)}
+.game.key{outline:3px solid var(--gold);outline-offset:-1px}
+.st{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);gap:8px}
+.st b{color:var(--ink);white-space:nowrap}
+.game.live .st b{color:var(--live)}
+.tm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;font-size:18px}
+.tm .n{font-weight:600}.tm .s{font:800 28px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tm.lose{color:var(--muted)}.tm.win .n::after{content:" ✓";color:var(--goldInk)}
+.pb{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}
+.pb i{display:block;height:100%}.pb i:first-child{background:light-dark(#9a9a9a,#6e6e6e)}.pb i:last-child{background:light-dark(#3b3b3b,#cfcfcf)}
+.pl{font-size:13px;color:var(--muted)}
+.want{font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.want b{color:var(--goldInk)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+tr.tot td{font-weight:700;border-bottom:0}
+.foot{font-size:14px;color:var(--muted)}
+.foot p{margin:4px 0}
+.sbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+.fresh{margin:0;font-size:15px;font-weight:600;display:inline-flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.dayh{font:800 24px/1.1 "Barlow Condensed",sans-serif;margin:26px 0 10px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.dayh:first-child{margin-top:4px}
+.sg{display:grid;grid-template-columns:6.8em minmax(0,1fr) minmax(0,17em);gap:18px;align-items:center;padding:14px 16px;border:2px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--bg)}
+.sg.live{border-color:var(--live);box-shadow:0 0 0 3px light-dark(#fde3e1,#3a1512)}
+.sg.final{background:var(--panel)}
+.sg.next{border-color:var(--gold)}
+.tc .t1{font:800 32px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tc .t2{font-size:14px;color:var(--muted);white-space:nowrap;margin-top:3px}
+.tc .lv{color:var(--live);display:flex;gap:6px;align-items:center}
+.tc .fn{color:var(--muted);font-size:26px}
+.tc .nx{display:inline-block;font-size:12px;font-weight:700;background:var(--gold);color:#111;border-radius:4px;padding:1px 6px;margin-bottom:4px}
+.tl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px;font-size:19px;line-height:1.35}
+.tl .s{font:800 30px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;min-width:1.6em;text-align:right}
+.tl .o{font-size:14px;color:var(--muted);white-space:nowrap}
+.tl.w{font-weight:700}.tl.l{color:var(--muted)}
+.rc .r1{font-size:18px;line-height:1.2}.rc .r1 b{font:800 24px/1 "Barlow Condensed",sans-serif}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:middle;background:var(--line);color:var(--ink)}
+.pill.huge{background:var(--gold);color:#111}.pill.big{background:light-dark(#ffe680,#806600);color:light-dark(#111,#fff)}
+.rc .r2{font-size:14px;color:var(--muted);margin-top:4px}.rc .r2 b{color:var(--ink)}
+.rc .ok{color:var(--goldInk);font-weight:700;font-size:17px}.rc .bad{color:var(--red);font-weight:700;font-size:17px}.rc .meh{color:var(--muted);font-weight:600}
+@media(max-width:760px){.sg{grid-template-columns:5.6em minmax(0,1fr);gap:12px}.sg .rc{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}.tc .t1{font-size:26px}}
+.hero{position:relative;overflow:hidden;padding-top:max(clamp(28px,4vw,56px),calc(env(safe-area-inset-top) + 16px));background:#000 repeating-linear-gradient(90deg,transparent 0 79px,rgba(255,255,255,.045) 79px 81px)}
+.hero::after{content:"";position:absolute;top:-40px;right:-60px;width:260px;height:190px;background:repeating-linear-gradient(135deg,var(--gold) 0 22px,transparent 22px 46px);transform:skewX(-8deg);opacity:.95;pointer-events:none}
+.hero .wrap{position:relative;z-index:1}
+h1{font-family:Graduate,"Arial Black",Impact,sans-serif;font-weight:400;font-size:clamp(34px,5.6vw,60px);line-height:1.04;margin:0 0 8px;color:#fff;text-wrap:balance}
+.h1sub{margin:0 0 16px;font:700 clamp(18px,2.2vw,22px)/1.2 "Barlow Condensed",sans-serif;color:#d9d9d4}
+.big{font-family:Graduate,"Arial Black",Impact,sans-serif;font-weight:400}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 16px;font:400 22px/1 Graduate,"Arial Black",Impact,sans-serif;color:var(--gold)}.brand svg{border-radius:9px;border:1px solid #333}
+[hidden]{display:none!important}
+.frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rbtn{font:600 15px/1 Barlow,sans-serif;min-height:40px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.rbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.a2hs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9;background:#000;color:#fff;border:2px solid var(--gold);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.a2hs b{color:var(--gold)}.a2hs button{margin-left:auto;background:var(--gold);color:#111;border:0;border-radius:999px;min-height:40px;padding:0 14px;font:600 15px Barlow,sans-serif}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}
+.gofoot{background:#000;color:var(--gold);text-align:center;font:400 22px/1 Graduate,"Arial Black",Impact,sans-serif;padding:22px 16px calc(22px + env(safe-area-inset-bottom));border-top:8px solid var(--gold)}
+html{-webkit-text-size-adjust:100%}button,a{-webkit-tap-highlight-color:transparent}
+@media(max-width:600px){.hero::after{width:150px;height:110px;right:-50px;top:-30px}}
+.verdict{font:700 26px/1.1 "Barlow Condensed",sans-serif;color:#fff;margin-top:4px}
+.wl{display:flex;flex-direction:column;gap:10px}
+.wr{display:grid;grid-template-columns:8.5em minmax(0,1fr) minmax(0,15em);gap:16px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:14px 16px}
+.wr.live{border-color:var(--live)}.wr.must{border-color:var(--gold);background:light-dark(#fffbea,#1a1600)}
+.imp b{display:block;font:800 20px/1.1 "Barlow Condensed",sans-serif}
+.imp .trk{display:block;height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:6px}
+.imp .trk i{display:block;height:100%;background:var(--gold)}
+.rf{font-size:20px;line-height:1.2}.rf b{font:800 26px/1 "Barlow Condensed",sans-serif}
+.rs{font-size:14px;color:var(--muted);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wr.live .rs{color:var(--live);font-weight:600}
+.ifs{font-size:14px;color:var(--muted);line-height:1.4}.ifs b{color:var(--ink);font-variant-numeric:tabular-nums}
+.minor{font-size:14px;color:var(--muted);margin:14px 0 0}
+.way{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.way:first-of-type{border-top:0}
+.way .wp{font:800 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--goldInk)}
+.way .wo{font:700 21px/1.15 "Barlow Condensed",sans-serif;margin-bottom:6px}
+.way.dead{opacity:.45}.way.dead .wp{color:var(--muted);font-size:20px}.way.dead .wo{text-decoration:line-through}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;padding:3px 10px;border-radius:999px;border:2px solid var(--line);background:var(--bg);white-space:nowrap}
+.chip.taken{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
+.chip.live{border-color:var(--live);color:var(--live);font-weight:600}
+.chip.dead{text-decoration:line-through;color:var(--muted)}
+.chip.c{white-space:normal;border-style:dashed}
+details.math{margin-top:28px;border-top:2px solid var(--line);padding-top:14px}
+details.math summary{cursor:pointer;font:700 20px/1.2 "Barlow Condensed",sans-serif;min-height:44px;display:flex;align-items:center}
+@media(max-width:700px){.wr{grid-template-columns:minmax(0,1fr);gap:8px}.way{grid-template-columns:4.2em minmax(0,1fr)}}
+.banner{font-size:14px;color:#111;background:var(--gold);border-radius:8px;padding:6px 10px;display:none;margin-top:12px}
+@media(max-width:900px){.hero-grid,.trees{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}td.num{text-align:start}.fork{margin-left:4px;padding-left:12px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="38" height="38" aria-hidden="true">
+  <defs>
+    <path id="wf" d="M-30 0 C40 -44 230 -46 300 -8 L282 8 C210 30 40 32 -30 0 Z"/>
+  </defs>
+  <rect width="512" height="512" fill="#000"/>
+  <g fill="#ffcd00">
+    <polygon points="0,404 0,456 56,512 108,512"/>
+    <polygon points="0,316 0,368 144,512 196,512"/>
+  </g>
+  <g transform="translate(150 410)" fill="#ffcd00" stroke="#000" stroke-width="11" stroke-linejoin="round">
+    <use href="#wf" transform="rotate(-6) scale(.5)"/>
+    <use href="#wf" transform="rotate(-22) scale(.66)"/>
+    <use href="#wf" transform="rotate(-38) scale(.82)"/>
+    <use href="#wf" transform="rotate(-54) scale(.98)"/>
+    <use href="#wf" transform="rotate(-70) scale(1.12)"/>
+    <ellipse cx="0" cy="0" rx="46" ry="30" transform="rotate(-40)"/>
+  </g>
+  <polygon fill="#ffcd00" stroke="#000" stroke-width="8" stroke-linejoin="round" points="388,96 407,146 460,148 418,181 433,232 388,202 343,232 358,181 316,148 369,146"/>
+</svg><span>Hawkulator</span></p>
+      <h1>Kinnick to <span>Indianapolis</span></h1>
+      <p class="h1sub">Iowa's path to the Big Ten Championship Game</p>
+      <p class="lede" id="lede">Loading the board.</p>
+      <p class="meta"><span class="pulse" id="dot"></span><span id="meta">Scores saved with the page</span></p>
+      <p class="banner" id="banner"></p>
+    </div>
+    <div class="odds" aria-live="polite">
+      <div class="big" id="big">–</div>
+      <div class="verdict" id="verdict"></div>
+      <div class="biglbl" id="biglbl">chance Iowa reaches Indianapolis</div>
+      <div id="splits"></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sbhead"><h2>Scoreboard</h2><div class="frow"><p class="fresh" id="fresh"></p><button id="refresh" class="rbtn" type="button" hidden>Refresh</button></div></div>
+    <p class="sub">Every game the Hawks need help from, in kickoff order, in your time zone. Each row says who to root for and how much it matters.</p>
+    <div id="board"></div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Every road to Indy</h2>
+    <p class="sub">Each line is one set of results that sends the Hawks to Lucas Oil Stadium. Iowa needs every team on a line to win. Most likely first.</p>
+    <div class="key"><span><i class="sw t"></i>Already won</span><span><i class="sw l"></i>Playing now</span><span><i class="sw"></i>Still to play</span><span><i class="sw d"></i>Lost, line is dead</span></div>
+    <div id="ways"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Your full chart</h2>
+    <p class="sub">The original flowchart, updated with results. Gold means it happened, grey means it's ruled out.</p>
+    <div class="root" id="root"></div>
+    <div class="trees" id="trees"></div>
+    <details class="math">
+      <summary>Show the math</summary>
+      <p class="sub">Each number is one team's chance to win its game: the pregame win chance while a game is unplayed, 1 or 0 once it's final. Multiply along a line to get that line's chance, then add the lines.</p>
+      <div class="scroll"><table class="stack" id="math"><thead><tr><th>Iowa vs</th><th>Path</th><th>Calculation</th><th class="num">Chance</th></tr></thead><tbody></tbody></table></div>
+      <div class="foot" id="foot"></div>
+    </details>
+  </div>
+</section>
+
+<footer class="gofoot">Go Hawks.</footer>
+<div class="a2hs" id="a2hs" hidden><span>Install <b>Hawkulator</b>: tap Share, then <b>Add to Home Screen</b>.</span><button type="button" id="a2hsx">Got it</button></div>
+
+<script>
+{
+const SNAP={updated:"2026-11-27T20:53:00Z",source:"Sportradar scores and pregame win probabilities",games:[
+{key:"iowa",away:"NEB",home:"IOWA",start:"2026-11-27T17:08:00Z",status:"final",awayScore:7,homeScore:31,period:4,clock:"0:00",pHome:null},
+{key:"wismin",away:"MINN",home:"WIS",start:"2026-11-28T00:30:00Z",status:"scheduled",pHome:75.7},
+{key:"osumich",away:"MICH",home:"OSU",start:"2026-11-28T17:00:00Z",status:"scheduled",pHome:79.6},
+{key:"nwill",away:"ILL",home:"NW",start:"2026-11-28T17:30:00Z",status:"scheduled",pHome:56.5},
+{key:"uclausc",away:"USC",home:"UCLA",start:"2026-11-28T20:30:00Z",status:"scheduled",pHome:33.3},
+{key:"mdpsu",away:"PSU",home:"MD",start:"2026-11-28T20:30:00Z",status:"scheduled",pHome:26.2},
+{key:"rutmsu",away:"MSU",home:"RUTG",start:"2026-11-28T21:15:00Z",status:"scheduled",pHome:43.3},
+{key:"indpur",away:"PUR",home:"IND",start:"2026-11-29T00:00:00Z",status:"scheduled",pHome:93.2},
+{key:"orewash",away:"WASH",home:"ORE",start:"2026-11-29T00:30:00Z",status:"scheduled",pHome:83.9}]};
+
+const NAMES={IOWA:"Iowa",NEB:"Nebraska",WIS:"Wisconsin",MINN:"Minnesota",OSU:"Ohio State",MICH:"Michigan",NW:"Northwestern",ILL:"Illinois",UCLA:"UCLA",USC:"USC",MD:"Maryland",PSU:"Penn State",RUTG:"Rutgers",MSU:"Michigan State",IND:"Indiana",PUR:"Purdue",ORE:"Oregon",WASH:"Washington"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nm=t=>esc(NAMES[t]||t);
+const pct=v=>(v*100).toFixed(1)+"%";
+const f3=v=>v.toFixed(3);
+
+const EXC={type:"exc",items:[["wismin","WIS"],["nwill","ILL"],["osumich","MICH"],["rutmsu","MSU"],["mdpsu","MD"]]};
+const REQ={type:"req",all:[["wismin","WIS"],["osumich","MICH"]],any:[["mdpsu","PSU"],["nwill","NW"],["rutmsu","RUTG"]]};
+const SIDE_A={g:"uclausc",q:"USC vs UCLA",br:[
+  {t:"UCLA",leaf:{opp:"UCLA"}},
+  {t:"USC",node:{g:"indpur",q:"Purdue vs Indiana",br:[
+    {t:"PUR",leaf:{opp:"UCLA",star:true,cond:EXC}},
+    {t:"IND",leaf:{opp:"Indiana",cond:REQ}}]}}]};
+const SIDE_B={g:"uclausc",q:"USC vs UCLA",br:[
+  {t:"UCLA",leaf:{out:true}},
+  {t:"USC",node:{g:"indpur",q:"Purdue vs Indiana",br:[
+    {t:"PUR",leaf:{opp:"UCLA"}},
+    {t:"IND",node:{g:"wismin",q:"Wisconsin vs Minnesota",br:[
+      {t:"WIS",leaf:{opp:"Oregon"}},
+      {t:"MINN",leaf:{out:true}}]}}]}}]};
+const OUT_ROOT={out:true};
+const TREE={g:"iowa",q:"Iowa vs Nebraska",br:[
+  {t:"NEB",leaf:OUT_ROOT},
+  {t:"IOWA",node:{g:"orewash",q:"Washington vs Oregon",br:[{t:"WASH",node:SIDE_A},{t:"ORE",node:SIDE_B}]}}]};
+
+let DATA=SNAP,G={},fromDb=false,MODE="snap";
+const index=()=>{G={};for(const g of (DATA.games||[]))if(g&&g.key)G[g.key]=g};
+const isFinal=k=>G[k]&&G[k].status==="final";
+const winner=k=>{const g=G[k];return g.homeScore>g.awayScore?g.home:g.away};
+const conditional=()=>!isFinal("iowa");
+
+function ph(k,ov){
+  if(ov&&k in ov)return ov[k];
+  const g=G[k];if(!g)return .5;
+  if(g.status==="final")return Number(g.homeScore)>Number(g.awayScore)?1:0;
+  if(g.pHome==null||isNaN(g.pHome))return k==="iowa"?1:.5;
+  return Number(g.pHome)/100;
+}
+const P=(k,t,ov)=>{const g=G[k];if(!g)return .5;const p=ph(k,ov);return t===g.home?p:1-p};
+function condFactor(c,ov){
+  if(!c)return 1;
+  if(c.type==="exc")return 1-c.items.reduce((a,[k,t])=>a*P(k,t,ov),1);
+  const all=c.all.reduce((a,[k,t])=>a*P(k,t,ov),1);
+  const none=c.any.reduce((a,[k,t])=>a*(1-P(k,t,ov)),1);
+  return all*(1-none);
+}
+function walk(node,path,out,ov){
+  for(const br of node.br){
+    const np=[...path,{g:node.g,t:br.t,p:P(node.g,br.t,ov)}];
+    if(br.leaf){const base=np.reduce((a,s)=>a*s.p,1);const f=br.leaf.out?1:condFactor(br.leaf.cond,ov);out.push({leaf:br.leaf,path:np,base,f,v:base*f})}
+    else walk(br.node,np,out,ov);
+  }
+  return out;
+}
+const totalIn=ov=>walk(TREE,[],[],ov).filter(l=>!l.leaf.out).reduce((a,l)=>a+l.v,0);
+
+function when(iso){const d=new Date(iso);if(isNaN(d))return"Time TBA";return d.toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"})}
+function scoreTxt(g){return `${esc(g.away)} ${esc(g.awayScore??0)}, ${esc(g.home)} ${esc(g.homeScore??0)}`}
+function status(g){
+  if(g.status==="final")return `Final`;
+  if(g.status==="inprogress"){const per=g.period?(g.period>4?"OT":"Q"+esc(g.period)):"Live";return `${per}${g.clock?" · "+esc(g.clock):""}`}
+  return esc(when(g.start));
+}
+function gameLine(k){
+  const g=G[k];if(!g)return"";
+  if(g.status==="final")return `<span class="gl">Final · ${scoreTxt(g)}</span>`;
+  if(g.status==="inprogress")return `<span class="gl"><i class="pulse on"></i>${status(g)} · ${scoreTxt(g)}</span>`;
+  return `<span class="gl">${status(g)}</span>`;
+}
+function brState(k,t){const g=G[k];if(!g)return"open";if(g.status==="final")return winner(k)===t?"taken":"dead";if(g.status==="inprogress")return"live";return"open"}
+const tagTxt={taken:"Happened",dead:"Didn't happen",live:"Live",open:"Not yet"};
+
+let LV=new Map();
+function mark(k,t){
+  const g=G[k];if(!g)return`<span class="mk w">·</span>`;
+  if(g.status==="final")return winner(k)===t?`<span class="mk y">✓</span>`:`<span class="mk n">✗</span>`;
+  return `<span class="mk w">·</span>`;
+}
+function condRow(k,t){return `<li>${mark(k,t)}<span>${nm(t)} beats ${nm(G[k]?(G[k].home===t?G[k].away:G[k].home):"")}</span>${gameLine(k)}</li>`}
+function renderCond(c){
+  if(c.type==="exc")return `<div class="cond"><h4>Rare exception: Iowa is out if all five happen</h4><ul>${c.items.map(([k,t])=>condRow(k,t)).join("")}</ul><p class="note">Chance all five happen: ${pct(1-condFactor(c))}</p></div>`;
+  return `<div class="cond"><h4>Requires all of these</h4><ul>${c.all.map(([k,t])=>condRow(k,t)).join("")}</ul><h4 style="margin-top:8px">Plus at least one of</h4><ul>${c.any.map(([k,t])=>condRow(k,t)).join("")}</ul><p class="note">Chance these all line up: ${pct(condFactor(c))}</p></div>`;
+}
+function renderLeaf(leaf,dead){
+  const l=LV.get(leaf);const v=l?l.v:0;
+  if(leaf.out){const t=dead?"Avoided":v>=.9995?"Locked":(leaf===OUT_ROOT&&conditional())?"If Nebraska wins":pct(v)+" chance";return `<div class="leaf out"><b>Iowa out</b><em>${t}</em></div>`}
+  const t=(dead||v===0)?"Eliminated":v>=.9995&&!conditional()?"Clinched":pct(v);
+  return `<div class="leaf in ${t==="Clinched"?"won":""}"><span><b>Iowa in</b> vs ${esc(leaf.opp)}${leaf.star?"*":""}</span><em>${t}</em></div>${leaf.cond&&!dead?renderCond(leaf.cond):""}`;
+}
+function renderNode(node,dead){
+  return `<div class="q"><b>${esc(node.q)}?</b>${gameLine(node.g)}</div><div class="forks">${node.br.map(br=>{
+    const s=dead?"open":brState(node.g,br.t);const d=dead||s==="dead";
+    return `<div class="fork ${s} ${d?"dim":""}"><div class="bl">${nm(br.t)} wins ${s==="open"&&!dead?"":`<span class="tag">${dead?"Off the path":tagTxt[s]}</span>`}</div>${br.leaf?renderLeaf(br.leaf,d):renderNode(br.node,d)}</div>`}).join("")}</div>`;
+}
+function pathTxt(path){return path.map(s=>nm(s.t)+" wins").join(" → ")}
+
+function render(){
+  index();
+  const leaves=walk(TREE,[],[],null);LV=new Map(leaves.map(l=>[l.leaf,l]));
+  const ins=leaves.filter(l=>!l.leaf.out);
+  const tot=ins.reduce((a,l)=>a+l.v,0);
+  const cond=conditional();
+  const iowaLost=isFinal("iowa")&&winner("iowa")!=="IOWA";
+
+  // headline
+  const big=document.getElementById("big"),lbl=document.getElementById("biglbl");
+  big.textContent=iowaLost||tot<.0005?"Out":tot>=.9995&&!cond?"In":pct(tot);
+  lbl.textContent=cond?"chance Iowa makes the Big Ten title game, if it beats Nebraska":"chance Iowa makes the Big Ten title game";
+  document.getElementById("verdict").textContent=iowaLost||tot<.0005?"":tot>=.9995&&!cond?"Iowa is in":tot<.1?"Long shot":tot<.35?"Underdog":tot<.65?"About a coin flip":tot<.9?"Likely":"Almost certain";
+  const by={};for(const l of ins){by[l.leaf.opp]=(by[l.leaf.opp]||0)+l.v}
+  const rows=[["vs Oregon",by.Oregon||0],["vs UCLA",by.UCLA||0],["vs Indiana",by.Indiana||0],["Out",Math.max(0,1-tot)]];
+  document.getElementById("splits").innerHTML=rows.map(([k,v],i)=>`<div class="split ${i===3?"out":""}"><span>${k}</span><span class="trk"><i style="width:${(v*100).toFixed(1)}%"></i></span><b>${pct(v)}</b></div>`).join("");
+
+  // swings
+  const swings=Object.keys(G).filter(k=>k!=="iowa"&&!isFinal(k)).map(k=>{const a=totalIn({[k]:1}),b=totalIn({[k]:0});return{k,a,b,d:Math.abs(a-b),want:a>=b?G[k].home:G[k].away}}).sort((x,y)=>y.d-x.d);
+  const SW=Object.fromEntries(swings.map(s=>[s.k,s]));
+  const top=swings[0];
+
+  // lede
+  let lede;
+  if(iowaLost)lede=`Nebraska beat Iowa, ${scoreTxt(G.iowa)}. The path is closed.`;
+  else if(tot>=.9995&&!cond){const w=ins.find(l=>l.v>.5);lede=`Iowa is in. Opponent in Indianapolis: ${w?esc(w.leaf.opp):"set"}.`}
+  else if(tot<.0005)lede=`Iowa's last path closed. No combination of the remaining games gets Iowa in.`;
+  else{
+    const iw=G.iowa;
+    const first=!cond?`The Hawks handled Nebraska ${esc(iw.homeScore)}-${esc(iw.awayScore)}. Now Iowa needs some help.`:iw&&iw.status==="inprogress"?`Iowa ${Number(iw.homeScore)>=Number(iw.awayScore)?"leads":"trails"} Nebraska ${esc(iw.homeScore)}-${esc(iw.awayScore)} (${status(iw)}). A win keeps the path open.`:"Iowa has to beat Nebraska first. Then it needs help.";
+    const nx=Object.values(G).filter(g=>g.key!=="iowa"&&g.status!=="final"&&SW[g.key]&&SW[g.key].d>.0005).sort((x,y)=>new Date(x.start)-new Date(y.start))[0];
+    lede=first+(nx?` Up next that matters: ${nm(nx.away)} at ${nm(nx.home)}, ${nx.status==="inprogress"?"live now":esc(when(nx.start))}. Root for ${nm(SW[nx.key].want)}.`:"");
+  }
+  document.getElementById("lede").innerHTML=lede;
+
+  // meta
+  const up=new Date(DATA.updated);const mins=Math.round((Date.now()-up)/60000);
+  const anyLive=Object.values(G).some(g=>g.status==="inprogress");
+  document.getElementById("dot").classList.toggle("on",anyLive);
+  const upTxt=isNaN(up)?"Update time unknown":`Scores updated ${up.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}${mins>=1?` · ${mins<60?mins+" min":Math.round(mins/60)+" hr"} ago`:" · just now"}`;
+  const howTxt=MODE==="espn"?`Live from ESPN. Checks every ${anyLive?"30 seconds":"5 minutes"}.`:MODE==="db"?"Updates the moment new scores are saved.":"Showing scores saved with the page.";
+  document.getElementById("meta").textContent=upTxt+" · "+howTxt;
+  document.getElementById("refresh").hidden=MODE!=="espn";
+  document.getElementById("fresh").innerHTML=`<span class="pulse ${anyLive?"on":""}"></span>${esc(upTxt)}`;
+
+  // tree root
+  const ig=G.iowa;const rs=brState("iowa","IOWA");
+  document.getElementById("root").innerHTML=`<div class="q"><b>Iowa vs Nebraska: does Iowa win?</b>${gameLine("iowa")}</div><div class="fork ${rs==="dead"?"taken":""} ${rs==="taken"?"dim":""}" style="border:0;padding:0;margin:0"><div class="bl">If no</div>${renderLeaf(OUT_ROOT,rs==="taken")}</div>`;
+  const deadAll=rs==="dead";
+  const side=(t,node,title)=>{const s=deadAll?"dead":brState("orewash",t);const sub=ins.filter(l=>l.path[1]&&l.path[1].t===t).reduce((a,l)=>a+l.v,0);
+    return `<div class="col ${s}"><div class="colh"><h3>${title}</h3><span class="gl">${s==="dead"?"Off the path":"Iowa in via this side: "+pct(sub)}</span></div><div class="colb">${renderNode(node,s==="dead")}</div></div>`};
+  document.getElementById("trees").innerHTML=side("WASH",SIDE_A,"Washington beats Oregon")+side("ORE",SIDE_B,"Oregon beats Washington");
+
+  // scoreboard
+  const p0=v=>v<.005&&v>0?"under 1%":Math.round(v*100)+"%";
+  const other=(k,t)=>G[k].home===t?G[k].away:G[k].home;
+  const SWA={};for(const k of Object.keys(G)){if(k==="iowa")continue;const a=totalIn({[k]:1}),b=totalIn({[k]:0});SWA[k]={a,b,d:Math.abs(a-b),want:a>=b?G[k].home:G[k].away}}
+  const gs=Object.values(G).sort((x,y)=>new Date(x.start)-new Date(y.start));
+  const nextG=gs.find(g=>g.status!=="final"&&(g.key==="iowa"||(SWA[g.key]&&SWA[g.key].d>.0005)));
+  const dayKey=d=>d.toLocaleDateString([], {year:"numeric",month:"numeric",day:"numeric"});
+  const today=new Date(),tmr=new Date(Date.now()+864e5);
+  const dayLbl=d=>{const base=d.toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"});return dayKey(d)===dayKey(today)?"Today · "+base:dayKey(d)===dayKey(tmr)?"Tomorrow · "+base:base};
+  const groups=[];for(const g of gs){const d=new Date(g.start);const k=isNaN(d)?"TBA":dayKey(d);let gr=groups.find(x=>x.k===k);if(!gr){gr={k,l:isNaN(d)?"Date TBA":dayLbl(d),list:[]};groups.push(gr)}gr.list.push(g)}
+  const row=g=>{
+    const fin=g.status==="final",lv=g.status==="inprogress",d=new Date(g.start);
+    const w=fin?winner(g.key):null;
+    let tc;
+    if(lv)tc=`<div class="t1 lv"><i class="pulse on"></i>LIVE</div><div class="t2">${g.period?(g.period>4?"OT":"Q"+esc(g.period)):""}${g.clock?" · "+esc(g.clock):""}</div>`;
+    else if(fin)tc=`<div class="t1 fn">FINAL</div>`;
+    else{const parts=isNaN(d)?[]:new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZoneName:"short"}).formatToParts(d);const tm=parts.filter(p=>p.type==="hour"||p.type==="minute"||p.type==="literal").map(p=>p.value).join("").trim();const ap=(parts.find(p=>p.type==="dayPeriod")||{}).value||"";const tz=(parts.find(p=>p.type==="timeZoneName")||{}).value||"";
+      tc=`${nextG===g?'<div class="nx">Up next</div>':""}<div class="t1">${esc(tm.replace(/\s*$/,""))}</div><div class="t2">${esc(ap)} ${esc(tz)}</div>`}
+    const ph=g.pHome==null?null:Number(g.pHome);
+    const line=(t,s,home)=>{const odds=!fin&&!lv&&ph!=null?`<span class="o">${Math.round(home?ph:100-ph)}% to win</span>`:"";
+      return `<div class="tl ${fin?(t===w?"w":"l"):""}"><span>${nm(t)}${home?' <span class="o">(home)</span>':""}</span>${fin||lv?`<span class="s">${esc(s??0)}</span>`:odds}</div>`};
+    let rc;
+    if(g.key==="iowa")rc=fin?(w==="IOWA"?`<div class="ok">✓ Hawks win. Step one done.</div>`:`<div class="bad">✗ Iowa lost. Path closed.</div>`):`<div class="r1">Root for <b>Iowa</b><span class="pill huge">Must win</span></div><div class="r2">A loss ends it</div>`;
+    else{const s=SWA[g.key];
+      if(fin)rc=s.d<=.0005?`<div class="meh">Didn't matter for Iowa</div>`:w===s.want?`<div class="ok">✓ Went the Hawks' way</div><div class="r2">Iowa would have been at ${p0(Math.min(s.a,s.b))} the other way</div>`:`<div class="bad">✗ Hurt the Hawks</div><div class="r2">Iowa needed ${nm(s.want)}</div>`;
+      else if(s.d<=.0005)rc=`<div class="meh">Doesn't matter for Iowa anymore</div>`;
+      else{const lab=s.d>=.25?["Huge","huge"]:s.d>=.1?["Big","big"]:s.d>=.02?["Some help",""]:["Tiny",""];
+        rc=`<div class="r1">Root for <b>${nm(s.want)}</b><span class="pill ${lab[1]}">${lab[0]}</span></div><div class="r2">${s.d<.02?"Barely moves Iowa's chance (under 2 points)":`Iowa's chance: <b>${p0(Math.max(s.a,s.b))}</b> if ${nm(s.want)} wins, <b>${p0(Math.min(s.a,s.b))}</b> if not`}</div>`}}
+    return `<div class="sg ${lv?"live":fin?"final":""} ${nextG===g&&!lv?"next":""}"><div class="tc">${tc}</div><div>${line(g.away,g.awayScore,false)}${line(g.home,g.homeScore,true)}</div><div class="rc">${rc}</div></div>`;
+  };
+  document.getElementById("board").innerHTML=groups.map(gr=>`<h3 class="dayh">${esc(gr.l)}</h3>${gr.list.map(row).join("")}`).join("");
+
+  // ways in
+  const chip=(k,t)=>{const s=brState(k,t);return `<span class="chip ${s}">${s==="taken"?"✓ ":""}${nm(t)}${s==="live"?" (live)":""}</span>`};
+  const condChips=c=>{
+    if(!c)return"";
+    if(c.type==="exc"){const f=condFactor(c);return `<span class="chip c ${f===0?"dead":f===1?"taken":""}">and not all five of: ${c.items.map(([k,t])=>nm(t)).join(", ")} win (${p0(1-f)} chance)</span>`}
+    const anyS=c.any.map(([k,t])=>brState(k,t));const st=anyS.includes("taken")?"taken":anyS.every(x=>x==="dead")?"dead":"";
+    return c.all.map(([k,t])=>chip(k,t)).join("")+`<span class="chip c ${st}">${st==="taken"?"✓ ":""}one of ${c.any.map(([k,t])=>nm(t)).join(", ")}</span>`;
+  };
+  const ord=ins.slice().sort((a,b)=>(b.v>0)-(a.v>0)||b.v-a.v);
+  document.getElementById("ways").innerHTML=ord.map(l=>{const dead=l.v===0;const won=l.v>=.9995&&!cond;
+    return `<div class="way ${dead?"dead":""}"><div class="wp">${dead?"Out":won?"In":p0(l.v)}</div><div><div class="wo">Iowa vs ${esc(l.leaf.opp)}</div><div class="chips">${l.path.map(s=>chip(s.g,s.t)).join("")}${condChips(l.leaf.cond)}</div></div></div>`}).join("");
+
+  // math
+  const condTxt=(c)=>{
+    if(!c)return"";
+    if(c.type==="exc")return ` × (1 − ${c.items.map(([k,t])=>f3(P(k,t))).join(" × ")})`;
+    return ` × ${c.all.map(([k,t])=>f3(P(k,t))).join(" × ")} × (1 − ${c.any.map(([k,t])=>f3(1-P(k,t))).join(" × ")})`;
+  };
+  const condLbl=c=>!c?"":c.type==="exc"?"<br><small>Last factor: 1 minus the chance all five exception results happen</small>":"<br><small>Then Wisconsin × Michigan × (1 minus the chance Penn State, Northwestern and Rutgers all lose)</small>";
+  document.querySelector("#math tbody").innerHTML=ins.map(l=>`<tr><td>${esc(l.leaf.opp)}${l.leaf.star?"*":""}</td><td>${pathTxt(l.path)}${condLbl(l.leaf.cond)}</td><td><code>${l.path.map(s=>f3(s.p)).join(" × ")}${condTxt(l.leaf.cond)}</code></td><td class="num">${pct(l.v)}</td></tr>`).join("")+
+    `<tr class="tot"><td>Total</td><td>Sum of the rows above</td><td><code>${ins.map(l=>f3(l.v)).join(" + ")}</code></td><td class="num">${pct(tot)}</td></tr>`;
+  document.getElementById("foot").innerHTML=`<p>${cond?"Iowa vs Nebraska counts as 1.000 until it goes final, because every path in the chart starts with an Iowa win.":"Iowa vs Nebraska is final, so its factor is fixed."} Out = 1 − total = ${pct(Math.max(0,1-tot))}.</p><p>Tree logic reproduced from your graphic, including the asterisked Purdue path and its rare exception. Source: ${esc(DATA.source||"saved snapshot")}.</p>`;
+}
+
+render();
+setInterval(render,60000);
+
+// Live polling straight from ESPN. Works when the page is hosted on its own site (GitHub Pages);
+// inside Claude the browser blocks outside requests, so this quietly does nothing there.
+const ESPN_IDS={IOWA:"2294",NEB:"158",WIS:"275",MINN:"135",OSU:"194",MICH:"130",NW:"77",ILL:"356",UCLA:"26",USC:"30",MD:"120",PSU:"213",RUTG:"164",MSU:"127",IND:"84",PUR:"2509",ORE:"2483",WASH:"264"};
+const ALIAS={NW:["NW","NU"],RUTG:["RUTG","RU"]};
+const matchT=(code,c)=>{const t=c&&c.team||{};return String(t.id)===ESPN_IDS[code]||(ALIAS[code]||[code]).includes(String(t.abbreviation||"").toUpperCase())};
+let pollT=null;
+async function pollEspn(){
+  clearTimeout(pollT);
+  let live=false;
+  try{
+    const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=5&limit=100&dates=20261127-20261129",{cache:"no-store"});
+    if(!r.ok)throw 0;
+    const j=await r.json();const evs=j.events||[];
+    const base=(MODE==="db"?DATA:SNAP).games;
+    let hits=0;
+    const games=base.map(g=>{
+      const ev=evs.find(e=>{const cs=(e.competitions&&e.competitions[0]&&e.competitions[0].competitors)||[];return cs.some(c=>c.homeAway==="home"&&matchT(g.home,c))&&cs.some(c=>c.homeAway==="away"&&matchT(g.away,c))});
+      if(!ev)return g;hits++;
+      const comp=ev.competitions[0],cs=comp.competitors,st=(comp.status||ev.status||{}),ty=st.type||{};
+      const h=cs.find(c=>c.homeAway==="home"),a=cs.find(c=>c.homeAway==="away");
+      const status=ty.completed||ty.state==="post"?"final":ty.state==="in"?"inprogress":"scheduled";
+      if(status==="inprogress")live=true;
+      return Object.assign({},g,{status,homeScore:Number(h.score)||0,awayScore:Number(a.score)||0,period:st.period||null,clock:st.displayClock||"",start:ev.date||g.start});
+    });
+    if(!hits)throw 0;
+    DATA={updated:new Date().toISOString(),source:"ESPN live scores, Sportradar pregame win probabilities",games};
+    MODE="espn";clearTimeout(timer);document.getElementById("banner").style.display="none";render();
+  }catch(e){if(MODE!=="espn")return}
+  pollT=setTimeout(pollEspn,live?30000:300000);
+}
+pollEspn();
+const rb=document.getElementById("refresh");rb.addEventListener("click",()=>{rb.textContent="Refreshing";pollEspn().finally(()=>{rb.textContent="Refresh"})});
+try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),sa=window.navigator.standalone===true||matchMedia("(display-mode: standalone)").matches,seen=localStorage.getItem("hk-a2hs");if(ios&&!sa&&!seen&&location.protocol==="https:"&&!/claude/.test(location.hostname)){const a=document.getElementById("a2hs");a.hidden=false;document.getElementById("a2hsx").onclick=()=>{a.hidden=true;try{localStorage.setItem("hk-a2hs","1")}catch(e){}}}}catch(e){}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&MODE==="espn")pollEspn()});
+
+let timer=setTimeout(()=>{if(!fromDb){const b=document.getElementById("banner");b.style.display="block";b.textContent="Can't reach the live feed right now. Showing the last scores saved with the page."}},10000);
+(async()=>{
+  let db=null;try{db=await claude.use("db")}catch(e){}
+  if(!db)return;
+  try{
+    db.doc("board/live").onSnapshot(s=>{
+      if(!s.exists){return}
+      const d=s.data();
+      if(d&&Array.isArray(d.games)&&d.games.length&&MODE!=="espn"){DATA=d;fromDb=true;MODE="db";if(!s.metadata.fromCache){clearTimeout(timer);document.getElementById("banner").style.display="none"}render()}
+    },()=>{clearTimeout(timer)});
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>

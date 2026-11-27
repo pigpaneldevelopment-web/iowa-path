@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <path id="f" d="M-30 0 C40 -44 230 -46 300 -8 L282 8 C210 30 40 32 -30 0 Z"/>
+  </defs>
+  <rect width="512" height="512" fill="#000"/>
+  <g fill="#ffcd00">
+    <polygon points="0,404 0,456 56,512 108,512"/>
+    <polygon points="0,316 0,368 144,512 196,512"/>
+  </g>
+  <g transform="translate(150 410)" fill="#ffcd00" stroke="#000" stroke-width="11" stroke-linejoin="round">
+    <use href="#f" transform="rotate(-6) scale(.5)"/>
+    <use href="#f" transform="rotate(-22) scale(.66)"/>
+    <use href="#f" transform="rotate(-38) scale(.82)"/>
+    <use href="#f" transform="rotate(-54) scale(.98)"/>
+    <use href="#f" transform="rotate(-70) scale(1.12)"/>
+    <ellipse cx="0" cy="0" rx="46" ry="30" transform="rotate(-40)"/>
+  </g>
+  <polygon fill="#ffcd00" stroke="#000" stroke-width="8" stroke-linejoin="round" points="388,96 407,146 460,148 418,181 433,232 388,202 343,232 358,181 316,148 369,146"/>
+</svg>
